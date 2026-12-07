@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hariku - To-Do & Jurnal Harian</title>
+<style>
+/* ===== 1. WARNA (tema terang & gelap) ===== */
+:root{
+  --bg:#eef2f9; --card:#ffffff; --text:#14213d; --muted:#5d6b86;
+  --navy:#1f3864; --gold:#f2b705; --line:#d9e0ee; --done:#8a96ad;
+  --hi:#d64545; --mid:#e08a00; --lo:#2f9e6b; color-scheme:light;
+}
+:root[data-theme="dark"]{
+  --bg:#0f1830; --card:#182444; --text:#e8edf8; --muted:#97a4c2;
+  --navy:#7fa6ee; --gold:#f2b705; --line:#2a3a63; --done:#6b7a9c;
+  --hi:#ff7b7b; --mid:#ffb347; --lo:#5fd3a0; color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);
+  font-family:"Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;line-height:1.5}
+.wrap{max-width:1000px;margin:0 auto;padding:20px 16px 48px}
+button,input,textarea,select{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+
+/* ===== 2. HEADER ===== */
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:18px}
+h1{margin:0;font-size:1.9rem;color:var(--navy)}
+.tgl{color:var(--muted);margin:0}
+.btn-theme{border:1px solid var(--line);background:var(--card);border-radius:999px;
+  padding:8px 14px;cursor:pointer}
+
+/* ===== 3. KARTU ===== */
+.grid{display:grid;grid-template-columns:1.1fr 1fr;gap:18px}
+@media(max-width:760px){.grid{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px}
+h2{margin:0 0 12px;font-size:1.15rem;color:var(--navy)}
+
+/* progress */
+.prog-top{display:flex;justify-content:space-between;font-weight:600;margin-bottom:6px}
+.bar{height:12px;background:var(--line);border-radius:99px;overflow:hidden}
+.bar>i{display:block;height:100%;width:0;background:var(--gold);transition:width .35s}
+
+/* form tugas */
+.row{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 10px}
+input[type=text],input[type=date],select,textarea{
+  background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:9px 10px}
+#tText{flex:1 1 180px}
+.btn{background:var(--navy);color:#fff;border:0;border-radius:8px;padding:9px 16px;
+  cursor:pointer;font-weight:600}
+:root[data-theme="dark"] .btn{color:#0f1830}
+.btn:hover{filter:brightness(1.1)}
+
+/* filter */
+.filters{display:flex;gap:6px;margin-bottom:10px}
+.filters button{border:1px solid var(--line);background:none;border-radius:99px;
+  padding:4px 12px;cursor:pointer}
+.filters button.on{background:var(--gold);border-color:var(--gold);color:#14213d;font-weight:600}
+
+/* daftar tugas */
+ul{list-style:none;margin:0;padding:0}
+.task{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
+.task input{width:20px;height:20px;accent-color:var(--navy);flex:none}
+.task .info{flex:1;min-width:0}
+.task .t{word-break:break-word}
+.task.done .t{text-decoration:line-through;color:var(--done)}
+.meta{font-size:.82rem;color:var(--muted)}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px}
+.p-tinggi{background:var(--hi)} .p-sedang{background:var(--mid)} .p-rendah{background:var(--lo)}
+.late{color:var(--hi);font-weight:600}
+.del{border:0;background:none;color:var(--muted);cursor:pointer;font-size:1.2rem;padding:4px 8px}
+.del:hover{color:var(--hi)}
+.empty{color:var(--muted);padding:14px 0;text-align:center}
+
+/* jurnal */
+.streak{display:inline-block;background:var(--gold);color:#14213d;font-weight:700;
+  border-radius:99px;padding:3px 12px;margin-bottom:12px}
+.moods{display:flex;gap:6px;margin:10px 0}
+.moods button{font-size:1.5rem;border:2px solid transparent;background:var(--bg);
+  border-radius:10px;padding:4px 8px;cursor:pointer}
+.moods button.on{border-color:var(--gold)}
+textarea{width:100%;min-height:110px;resize:vertical}
+.entry{border-top:1px solid var(--line);padding:10px 0}
+.entry b{color:var(--navy)}
+.entry p{margin:4px 0 0;white-space:pre-wrap;word-break:break-word}
+.toast{color:var(--lo);font-size:.9rem;margin-left:10px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Hariku</h1>
+      <p class="tgl" id="tanggalHariIni"></p>
+    </div>
+    <button class="btn-theme" id="btnTema" type="button">Mode gelap</button>
+  </header>
+
+  <div class="grid">
+    <!-- ===== KOLOM TUGAS ===== -->
+    <section class="card" aria-labelledby="hTugas">
+      <h2 id="hTugas">Tugas hari ini</h2>
+      <div class="prog-top"><span id="progTeks">0 dari 0 tugas selesai</span><span id="progPersen">0%</span></div>
+      <div class="bar"><i id="progBar"></i></div>
+
+      <div class="row">
+        <input type="text" id="tText" placeholder="Tulis tugas baru..." aria-label="Nama tugas" maxlength="120">
+        <select id="tPrio" aria-label="Prioritas">
+          <option value="rendah">Rendah</option>
+          <option value="sedang" selected>Sedang</option>
+          <option value="tinggi">Tinggi</option>
+        </select>
+        <input type="date" id="tDue" aria-label="Tenggat">
+        <button class="btn" id="btnTambah" type="button">Tambah tugas</button>
+      </div>
+
+      <div class="filters" id="filters">
+        <button data-f="semua" class="on" type="button">Semua</button>
+        <button data-f="aktif" type="button">Aktif</button>
+        <button data-f="selesai" type="button">Selesai</button>
+      </div>
+      <ul id="daftarTugas"></ul>
+    </section>
+
+    <!-- ===== KOLOM JURNAL ===== -->
+    <section class="card" aria-labelledby="hJurnal">
+      <h2 id="hJurnal">Jurnal harian</h2>
+      <div class="streak" id="streak">Streak: 0 hari</div>
+      <div>
+        <input type="date" id="jTgl" aria-label="Tanggal jurnal">
+      </div>
+      <div class="moods" id="moods" role="group" aria-label="Suasana hati">
+        <button type="button" data-m="😄" aria-label="Senang">😄</button>
+        <button type="button" data-m="🙂" aria-label="Baik">🙂</button>
+        <button type="button" data-m="😐" aria-label="Biasa saja">😐</button>
+        <button type="button" data-m="😟" aria-label="Cemas">😟</button>
+        <button type="button" data-m="😢" aria-label="Sedih">😢</button>
+      </div>
+      <textarea id="jIsi" placeholder="Apa yang terjadi hari ini?" aria-label="Isi jurnal"></textarea>
+      <div style="margin-top:10px">
+        <button class="btn" id="btnSimpan" type="button">Simpan jurnal</button>
+        <span class="toast" id="toast" role="status"></span>
+      </div>
+      <h2 style="margin-top:20px">Riwayat</h2>
+      <div id="riwayat"></div>
+    </section>
+  </div>
+</div>
+
+<script>
+/* ===== 1. DATA & PENYIMPANAN (localStorage) ===== */
+const KEY = "hariku-data-v1";
+let state = { tasks: [], journal: {}, theme: "" };
+let filter = "semua";
+let moodDipilih = "";
+
+function muat() {
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (raw) state = Object.assign(state, JSON.parse(raw));
+  } catch (e) { /* data kosong / rusak: pakai default */ }
+}
+function simpan() {
+  try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
+}
+
+/* ===== 2. FUNGSI BANTU ===== */
+const $ = (id) => document.getElementById(id);
+const pad = (n) => String(n).padStart(2, "0");
+function isoHariIni() {
+  const d = new Date();
+  return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
+}
+function formatTgl(iso) {
+  const [y, m, d] = iso.split("-").map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString("id-ID",
+    { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+}
+
+/* ===== 3. TEMA ===== */
+function terapkanTema() {
+  const gelap = state.theme === "dark" ||
+    (!state.theme && matchMedia("(prefers-color-scheme: dark)").matches);
+  document.documentElement.dataset.theme = gelap ? "dark" : "light";
+  $("btnTema").textContent = gelap ? "Mode terang" : "Mode gelap";
+}
+$("btnTema").onclick = () => {
+  const gelap = document.documentElement.dataset.theme === "dark";
+  state.theme = gelap ? "light" : "dark";
+  simpan(); terapkanTema();
+};
+
+/* ===== 4. TUGAS ===== */
+function tambahTugas() {
+  const teks = $("tText").value.trim();
+  if (!teks) { $("tText").focus(); return; }
+  state.tasks.push({
+    id: Date.now(), text: teks, prio: $("tPrio").value,
+    due: $("tDue").value, done: false
+  });
+  $("tText").value = ""; $("tDue").value = "";
+  simpan(); tampilTugas();
+}
+$("btnTambah").onclick = tambahTugas;
+$("tText").addEventListener("keydown", (e) => { if (e.key === "Enter") tambahTugas(); });
+
+$("filters").onclick = (e) => {
+  const f = e.target.dataset.f;
+  if (!f) return;
+  filter = f;
+  document.querySelectorAll("#filters button").forEach((b) =>
+    b.classList.toggle("on", b.dataset.f === f));
+  tampilTugas();
+};
+
+function tampilTugas() {
+  const urut = { tinggi: 0, sedang: 1, rendah: 2 };
+  let list = state.tasks.slice().sort((a, b) =>
+    (a.done - b.done) || (urut[a.prio] - urut[b.prio]) || (a.id - b.id));
+  if (filter === "aktif") list = list.filter((t) => !t.done);
+  if (filter === "selesai") list = list.filter((t) => t.done);
+
+  const ul = $("daftarTugas");
+  ul.innerHTML = "";
+  if (!list.length) {
+    const li = document.createElement("li");
+    li.className = "empty";
+    li.textContent = state.tasks.length ? "Tidak ada tugas di filter ini." : "Belum ada tugas. Tulis tugas pertamamu di atas.";
+    ul.appendChild(li);
+  }
+  const hariIni = isoHariIni();
+  list.forEach((t) => {
+    const li = document.createElement("li");
+    li.className = "task" + (t.done ? " done" : "");
+
+    const cb = document.createElement("input");
+    cb.type = "checkbox"; cb.checked = t.done;
+    cb.setAttribute("aria-label", "Selesai: " + t.text);
+    cb.onchange = () => { t.done = cb.checked; simpan(); tampilTugas(); };
+
+    const info = document.createElement("div");
+    info.className = "info";
+    const judul = document.createElement("div");
+    judul.className = "t"; judul.textContent = t.text;
+    const meta = document.createElement("div");
+    meta.className = "meta";
+    const dot = document.createElement("span");
+    dot.className = "dot p-" + t.prio;
+    meta.appendChild(dot);
+    meta.appendChild(document.createTextNode("Prioritas " + t.prio));
+    if (t.due) {
+      const due = document.createElement("span");
+      const telat = !t.done && t.due < hariIni;
+      due.className = telat ? "late" : "";
+      due.textContent = " · Tenggat " + formatTgl(t.due) + (telat ? " (terlambat)" : "");
+      meta.appendChild(due);
+    }
+    info.append(judul, meta);
+
+    const del = document.createElement("button");
+    del.className = "del"; del.type = "button"; del.textContent = "×";
+    del.setAttribute("aria-label", "Hapus: " + t.text);
+    del.onclick = () => {
+      state.tasks = state.tasks.filter((x) => x.id !== t.id);
+      simpan(); tampilTugas();
+    };
+
+    li.append(cb, info, del);
+    ul.appendChild(li);
+  });
+
+  // progress
+  const total = state.tasks.length;
+  const selesai = state.tasks.filter((t) => t.done).length;
+  const persen = total ? Math.round((selesai / total) * 100) : 0;
+  $("progTeks").textContent = selesai + " dari " + total + " tugas selesai";
+  $("progPersen").textContent = persen + "%";
+  $("progBar").style.width = persen + "%";
+}
+
+/* ===== 5. JURNAL ===== */
+$("moods").onclick = (e) => {
+  const m = e.target.dataset.m;
+  if (!m) return;
+  moodDipilih = m;
+  tandaiMood();
+};
+function tandaiMood() {
+  document.querySelectorAll("#moods button").forEach((b) =>
+    b.classList.toggle("on", b.dataset.m === moodDipilih));
+}
+function isiFormJurnal() {
+  const e = state.journal[$("jTgl").value];
+  $("jIsi").value = e ? e.text : "";
+  moodDipilih = e ? e.mood : "";
+  tandaiMood();
+}
+$("jTgl").onchange = isiFormJurnal;
+
+$("btnSimpan").onclick = () => {
+  const tgl = $("jTgl").value;
+  const teks = $("jIsi").value.trim();
+  if (!tgl) return;
+  if (!teks) {
+    delete state.journal[tgl];          // isi kosong = hapus entri
+  } else {
+    state.journal[tgl] = { text: teks, mood: moodDipilih || "🙂" };
+  }
+  simpan(); tampilJurnal();
+  $("toast").textContent = teks ? "Jurnal tersimpan" : "Jurnal dihapus";
+  setTimeout(() => ($("toast").textContent = ""), 2000);
+};
+
+function hitungStreak() {
+  // hitung hari berturut-turut yang ada jurnalnya, mulai dari hari ini
+  // (jika hari ini belum menulis, mulai dari kemarin agar streak tidak langsung putus)
+  const d = new Date();
+  if (!state.journal[isoHariIni()]) d.setDate(d.getDate() - 1);
+  let n = 0;
+  while (true) {
+    const iso = d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
+    if (!state.journal[iso]) break;
+    n++; d.setDate(d.getDate() - 1);
+  }
+  return n;
+}
+
+function tampilJurnal() {
+  $("streak").textContent = "Streak: " + hitungStreak() + " hari";
+  const box = $("riwayat");
+  box.innerHTML = "";
+  const tgls = Object.keys(state.journal).sort().reverse().slice(0, 10);
+  if (!tgls.length) {
+    const p = document.createElement("div");
+    p.className = "empty";
+    p.textContent = "Belum ada jurnal. Tulis satu kalimat untuk memulai streak.";
+    box.appendChild(p);
+    return;
+  }
+  tgls.forEach((tgl) => {
+    const e = state.journal[tgl];
+    const div = document.createElement("div");
+    div.className = "entry";
+    const b = document.createElement("b");
+    b.textContent = e.mood + " " + formatTgl(tgl);
+    const p = document.createElement("p");
+    p.textContent = e.text;
+    div.append(b, p);
+    box.appendChild(div);
+  });
+}
+
+/* ===== 6. MULAI ===== */
+muat();
+terapkanTema();
+$("tanggalHariIni").textContent = formatTgl(isoHariIni());
+$("jTgl").value = isoHariIni();
+isiFormJurnal();
+tampilTugas();
+tampilJurnal();
+</script>
+</body>
+</html>
