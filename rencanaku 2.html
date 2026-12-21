@@ -1,0 +1,792 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RencanaKu - Produktivitas Harian</title>
+    <meta name="claude:search" content="Aplikasi web produktivitas berbahasa Indonesia bernama RencanaKu. Pengguna mendaftar dan masuk, lalu mengelola to-do list harian dan mencatat pemasukan serta pengeluaran. Tampil biru tua bersih, mirip aplikasi pencatat tugas dan keuangan pribadi.">
+    <!-- Tailwind CSS CDN untuk styling modern & responsif -->
+    <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+    <!-- Font Inter dari Google Fonts agar tipografi bersih dan mudah dibaca -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Font Awesome untuk ikon yang rapi -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            DEFAULT: '#1e3a8a', // Biru tua utama
+                            dark: '#172554',
+                            light: '#eff6ff',
+                            hover: '#1e40af',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+<style>.fa-solid,.fa-regular{font-style:normal;display:inline-block;line-height:1}.fa-wallet::before{content:"💰"}.fa-trash-can::before{content:"🗑"}.fa-plus-circle::before{content:"＋"}.fa-lock::before{content:"🔒"}.fa-layer-group::before{content:"▤"}.fa-circle-check::before{content:"✔"}.fa-user::before{content:"👤"}.fa-user-plus::before{content:"＋"}.fa-right-to-bracket::before{content:"→"}.fa-right-from-bracket::before{content:"←"}.fa-receipt::before{content:"🧾"}.fa-plus::before{content:"+"}.fa-list-check::before{content:"✔"}.fa-circle-exclamation::before{content:"!"}.fa-check::before{content:"✓"}.fa-arrow-up::before{content:"↑"}.fa-arrow-down::before{content:"↓"}.fa-id-card::before{content:"👤"}.fa-clipboard::before{content:"📋"}</style><script>const safeLS=(()=>{const m={};return{getItem:k=>{try{return localStorage.getItem(k)}catch(e){return k in m?m[k]:null}},setItem:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){m[k]=v}},removeItem:k=>{try{localStorage.removeItem(k)}catch(e){delete m[k]}}}})();</script></head>
+<body class="bg-slate-50 text-slate-800 font-sans min-h-screen flex flex-col">
+
+    <!-- Notifikasi Toast (pengganti alert) -->
+    <div id="toast" class="fixed bottom-5 right-5 z-50 transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none">
+        <div class="bg-brand text-white px-5 py-3 rounded-xl shadow-lg flex items-center gap-3 text-sm font-medium">
+            <i id="toast-icon" class="fa-solid fa-circle-check"></i>
+            <span id="toast-message">Berhasil disimpan!</span>
+        </div>
+    </div>
+
+    <!-- ================= HALAMAN AUTH (MASUK / DAFTAR) ================= -->
+    <div id="auth-screen" class="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-slate-100 via-blue-50 to-slate-100">
+        <div class="w-full max-w-md bg-white rounded-3xl shadow-xl border border-slate-200/80 overflow-hidden">
+            <!-- Header Kartu Auth -->
+            <div class="bg-brand text-white px-6 py-7 text-center">
+                <div class="w-14 h-14 bg-white/15 rounded-2xl flex items-center justify-center mx-auto mb-3 backdrop-blur-sm">
+                    <i class="fa-solid fa-layer-group text-2xl"></i>
+                </div>
+                <h1 class="text-2xl font-bold tracking-tight">RencanaKu</h1>
+                <p class="text-blue-100 text-xs mt-1">Atur Tugas &amp; Keuangan Harian dengan Mudah</p>
+            </div>
+
+            <div class="p-6 sm:p-7">
+                <!-- Tab Masuk / Daftar -->
+                <div class="flex bg-slate-100 p-1 rounded-xl mb-5">
+                    <button id="auth-tab-login" type="button" onclick="switchAuthTab('login')"
+                        class="flex-1 py-2 rounded-lg text-sm font-semibold transition bg-white text-brand shadow-sm">
+                        Masuk
+                    </button>
+                    <button id="auth-tab-register" type="button" onclick="switchAuthTab('register')"
+                        class="flex-1 py-2 rounded-lg text-sm font-semibold transition text-slate-500 hover:text-brand">
+                        Daftar Akun
+                    </button>
+                </div>
+
+                <!-- Pesan Error / Sukses Auth -->
+                <div id="auth-alert" class="hidden mb-4 px-4 py-2.5 rounded-xl text-xs font-medium flex items-center gap-2"></div>
+
+                <!-- Form Masuk (Login) -->
+                <form id="login-form" class="space-y-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1.5">Email / Username</label>
+                        <div class="relative">
+                            <i class="fa-regular fa-user absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+                            <input type="text" id="login-username" required placeholder="Masukkan email atau username"
+                                class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand text-sm transition">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1.5">Password</label>
+                        <div class="relative">
+                            <i class="fa-solid fa-lock absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+                            <input type="password" id="login-password" required placeholder="Masukkan password"
+                                class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand text-sm transition">
+                        </div>
+                    </div>
+                    <button type="submit"
+                        class="w-full bg-brand hover:bg-brand-hover text-white font-semibold py-2.5 rounded-xl text-sm shadow-sm transition active:scale-95 flex items-center justify-center gap-2">
+                        <i class="fa-solid fa-right-to-bracket"></i>
+                        <span>Masuk ke RencanaKu</span>
+                    </button>
+                </form>
+
+                <!-- Form Daftar (Register) -->
+                <form id="register-form" class="hidden space-y-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1.5">Nama Lengkap</label>
+                        <div class="relative">
+                            <i class="fa-regular fa-id-card absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+                            <input type="text" id="reg-name" required placeholder="Contoh: Budi Santoso"
+                                class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand text-sm transition">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1.5">Email / Username</label>
+                        <div class="relative">
+                            <i class="fa-regular fa-user absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+                            <input type="text" id="reg-username" required placeholder="Contoh: budi123 atau budi@mail.com"
+                                class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand text-sm transition">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1.5">Password</label>
+                        <div class="relative">
+                            <i class="fa-solid fa-lock absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+                            <input type="password" id="reg-password" required minlength="4" placeholder="Minimal 4 karakter"
+                                class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand text-sm transition">
+                        </div>
+                    </div>
+                    <button type="submit"
+                        class="w-full bg-brand hover:bg-brand-hover text-white font-semibold py-2.5 rounded-xl text-sm shadow-sm transition active:scale-95 flex items-center justify-center gap-2">
+                        <i class="fa-solid fa-user-plus"></i>
+                        <span>Daftar Akun Baru</span>
+                    </button>
+                </form>
+
+                <p class="text-[11px] text-center text-slate-400 mt-6">
+                    Data akun &amp; catatan tersimpan aman secara lokal di browser Anda.
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= APLIKASI UTAMA (DASHBOARD) ================= -->
+    <div id="app-screen" class="hidden min-h-screen flex flex-col">
+
+    <!-- Header Utama -->
+    <header class="bg-brand text-white shadow-md">
+        <div class="max-w-4xl mx-auto px-4 sm:px-6 pt-6 pb-4">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                <div>
+                    <div class="flex items-center gap-2.5">
+                        <div class="bg-white/15 p-2 rounded-xl">
+                            <i class="fa-solid fa-layer-group text-lg"></i>
+                        </div>
+                        <h1 class="text-2xl font-bold tracking-tight">RencanaKu</h1>
+                    </div>
+                    <p class="text-blue-100 text-sm mt-1">Atur Tugas &amp; Keuangan Harian</p>
+                </div>
+                <div class="flex items-center justify-between sm:justify-end gap-3 mt-1 sm:mt-0">
+                    <div class="text-left sm:text-right bg-white/10 px-4 py-2 rounded-xl backdrop-blur-sm">
+                        <p id="greeting-text" class="text-sm font-semibold text-white">Selamat Datang!</p>
+                        <p id="current-date" class="text-xs text-blue-100 mt-0.5">Memuat tanggal...</p>
+                    </div>
+                    <button onclick="logout()" title="Keluar dari akun"
+                        class="bg-white/15 hover:bg-rose-500 text-white px-3.5 py-2.5 rounded-xl text-xs font-semibold transition flex items-center gap-2 shrink-0">
+                        <i class="fa-solid fa-right-from-bracket"></i>
+                        <span>Keluar</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Navigasi Tab Sederhana -->
+            <nav class="flex gap-2 mt-6 bg-white/10 p-1 rounded-xl w-full sm:w-fit" role="tablist">
+                <button id="tab-todo" onclick="switchTab('todo')"
+                    class="flex-1 sm:flex-none px-5 py-2.5 rounded-lg text-sm font-semibold transition-all flex items-center justify-center gap-2 bg-white text-brand shadow-sm">
+                    <i class="fa-solid fa-list-check"></i>
+                    <span>To-Do List</span>
+                </button>
+                <button id="tab-finance" onclick="switchTab('finance')"
+                    class="flex-1 sm:flex-none px-5 py-2.5 rounded-lg text-sm font-semibold transition-all flex items-center justify-center gap-2 text-blue-100 hover:bg-white/10 hover:text-white">
+                    <i class="fa-solid fa-wallet"></i>
+                    <span>Keuangan</span>
+                </button>
+            </nav>
+        </div>
+    </header>
+
+    <!-- Konten Utama -->
+    <main class="max-w-4xl w-full mx-auto px-4 sm:px-6 py-6 flex-1">
+
+        <!-- ================= SECTION 1: TO-DO LIST ================= -->
+        <section id="section-todo" class="space-y-6">
+            
+            <!-- Kartu Ringkasan Progres Tugas -->
+            <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200/80">
+                <div class="flex items-center justify-between mb-3">
+                    <div>
+                        <h2 class="text-base font-bold text-slate-800">Progres Tugas Harian</h2>
+                        <p id="todo-summary-text" class="text-xs text-slate-500 mt-0.5">0 dari 0 tugas selesai</p>
+                    </div>
+                    <span id="todo-progress-percent" class="text-2xl font-bold text-brand">0%</span>
+                </div>
+                <div class="w-full bg-slate-100 rounded-full h-3 overflow-hidden">
+                    <div id="todo-progress-bar" class="bg-brand h-3 rounded-full transition-all duration-500" style="width: 0%"></div>
+                </div>
+            </div>
+
+            <!-- Form Tambah Tugas -->
+            <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200/80">
+                <h3 class="text-sm font-bold text-slate-700 mb-3 flex items-center gap-2">
+                    <i class="fa-solid fa-plus-circle text-brand"></i>
+                    Tambah Tugas Baru
+                </h3>
+                <form id="todo-form" class="flex flex-col sm:flex-row gap-3">
+                    <input type="text" id="todo-input" required placeholder="Contoh: Kerjakan laporan UAS AI..."
+                        class="flex-1 px-4 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand text-sm transition">
+                    <select id="todo-priority"
+                        class="px-4 py-2.5 rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand text-sm font-medium text-slate-700">
+                        <option value="Tinggi">Prioritas: Tinggi</option>
+                        <option value="Sedang" selected>Prioritas: Sedang</option>
+                        <option value="Rendah">Prioritas: Rendah</option>
+                    </select>
+                    <button type="submit"
+                        class="bg-brand hover:bg-brand-hover text-white font-semibold px-6 py-2.5 rounded-xl text-sm shadow-sm transition active:scale-95 flex items-center justify-center gap-2">
+                        <i class="fa-solid fa-plus"></i>
+                        <span>Tambah</span>
+                    </button>
+                </form>
+            </div>
+
+            <!-- Filter & Daftar Tugas -->
+            <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200/80">
+                <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4 pb-3 border-b border-slate-100">
+                    <h3 class="text-sm font-bold text-slate-700">Daftar Tugas</h3>
+                    <!-- Tombol Filter -->
+                    <div class="flex gap-1.5 bg-slate-100 p-1 rounded-xl w-full sm:w-fit">
+                        <button onclick="setTodoFilter('all')" id="filter-all"
+                            class="flex-1 sm:flex-none px-3.5 py-1.5 rounded-lg text-xs font-semibold transition bg-white text-brand shadow-sm">
+                            Semua
+                        </button>
+                        <button onclick="setTodoFilter('active')" id="filter-active"
+                            class="flex-1 sm:flex-none px-3.5 py-1.5 rounded-lg text-xs font-semibold transition text-slate-600 hover:text-brand">
+                            Belum Selesai
+                        </button>
+                        <button onclick="setTodoFilter('completed')" id="filter-completed"
+                            class="flex-1 sm:flex-none px-3.5 py-1.5 rounded-lg text-xs font-semibold transition text-slate-600 hover:text-brand">
+                            Selesai
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Container List Tugas -->
+                <ul id="todo-list" class="space-y-2.5">
+                    <!-- Item tugas akan dirender lewat JavaScript -->
+                </ul>
+
+                <!-- State Kosong -->
+                <div id="todo-empty" class="hidden text-center py-10">
+                    <div class="w-14 h-14 bg-blue-50 text-brand rounded-full flex items-center justify-center mx-auto mb-3">
+                        <i class="fa-regular fa-clipboard text-2xl"></i>
+                    </div>
+                    <p class="text-sm font-semibold text-slate-600">Belum ada tugas di kategori ini</p>
+                    <p class="text-xs text-slate-400 mt-1">Tambahkan tugas baru di atas untuk mulai produktif.</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- ================= SECTION 2: KEUANGAN ================= -->
+        <section id="section-finance" class="hidden space-y-6">
+            
+            <!-- Kartu Ringkasan Saldo -->
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <!-- Total Pemasukan -->
+                <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200/80">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Pemasukan</span>
+                        <div class="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                            <i class="fa-solid fa-arrow-down text-sm"></i>
+                        </div>
+                    </div>
+                    <p id="total-income" class="text-xl font-bold text-emerald-600">Rp 0</p>
+                </div>
+
+                <!-- Total Pengeluaran -->
+                <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200/80">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Pengeluaran</span>
+                        <div class="w-8 h-8 rounded-lg bg-rose-50 text-rose-600 flex items-center justify-center">
+                            <i class="fa-solid fa-arrow-up text-sm"></i>
+                        </div>
+                    </div>
+                    <p id="total-expense" class="text-xl font-bold text-rose-600">Rp 0</p>
+                </div>
+
+                <!-- Sisa Saldo -->
+                <div class="bg-brand text-white rounded-2xl p-5 shadow-sm">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-xs font-semibold text-blue-100 uppercase tracking-wider">Sisa Saldo</span>
+                        <div class="w-8 h-8 rounded-lg bg-white/15 text-white flex items-center justify-center">
+                            <i class="fa-solid fa-wallet text-sm"></i>
+                        </div>
+                    </div>
+                    <p id="total-balance" class="text-xl font-bold">Rp 0</p>
+                </div>
+            </div>
+
+            <!-- Form Tambah Transaksi -->
+            <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200/80">
+                <h3 class="text-sm font-bold text-slate-700 mb-3 flex items-center gap-2">
+                    <i class="fa-solid fa-plus-circle text-brand"></i>
+                    Catat Transaksi Baru
+                </h3>
+                <form id="finance-form" class="grid grid-cols-1 sm:grid-cols-12 gap-3">
+                    <input type="text" id="tx-name" required placeholder="Nama transaksi (cth: Uang saku, Beli makan)"
+                        class="sm:col-span-5 px-4 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand text-sm transition">
+                    <input type="number" id="tx-amount" required min="1" placeholder="Nominal (Rp)"
+                        class="sm:col-span-3 px-4 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand text-sm transition">
+                    <select id="tx-type"
+                        class="sm:col-span-2 px-3 py-2.5 rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand text-sm font-medium text-slate-700">
+                        <option value="income">Pemasukan</option>
+                        <option value="expense">Pengeluaran</option>
+                    </select>
+                    <button type="submit"
+                        class="sm:col-span-2 bg-brand hover:bg-brand-hover text-white font-semibold px-4 py-2.5 rounded-xl text-sm shadow-sm transition active:scale-95 flex items-center justify-center gap-1.5">
+                        <i class="fa-solid fa-check"></i>
+                        <span>Simpan</span>
+                    </button>
+                </form>
+            </div>
+
+            <!-- Daftar Riwayat Transaksi -->
+            <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200/80">
+                <div class="flex items-center justify-between mb-4 pb-3 border-b border-slate-100">
+                    <h3 class="text-sm font-bold text-slate-700">Riwayat Transaksi</h3>
+                    <span id="tx-count" class="text-xs font-medium text-slate-500 bg-slate-100 px-2.5 py-1 rounded-full">0 Transaksi</span>
+                </div>
+
+                <ul id="finance-list" class="space-y-2.5">
+                    <!-- Item transaksi akan dirender lewat JavaScript -->
+                </ul>
+
+                <!-- State Kosong -->
+                <div id="finance-empty" class="hidden text-center py-10">
+                    <div class="w-14 h-14 bg-blue-50 text-brand rounded-full flex items-center justify-center mx-auto mb-3">
+                        <i class="fa-solid fa-receipt text-2xl"></i>
+                    </div>
+                    <p class="text-sm font-semibold text-slate-600">Belum ada catatan keuangan</p>
+                    <p class="text-xs text-slate-400 mt-1">Mulai catat pemasukan atau pengeluaran harian Anda.</p>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Footer Sederhana -->
+    <footer class="mt-auto py-5 text-center text-xs text-slate-400 border-t border-slate-200/60 bg-white px-4">
+        <p><strong>RencanaKu - Produktivitas Harian</strong> | Tugas UAS Kecerdasan Buatan (AI) Teknik Industri Universitas Pelita Bangsa 2026</p>
+    </footer>
+
+    </div> <!-- Penutup #app-screen -->
+
+    <!-- Logika JavaScript Aplikasi -->
+    <script>
+        // ==========================================
+        // 1. STATE, AUTH & LOCAL STORAGE
+        // ==========================================
+        const USERS_STORAGE_KEY = 'rencanaku_users_v1';
+        const SESSION_STORAGE_KEY = 'rencanaku_session_v1';
+
+        let users = JSON.parse(safeLS.getItem(USERS_STORAGE_KEY)) || [];
+        let currentUser = JSON.parse(safeLS.getItem(SESSION_STORAGE_KEY)) || null;
+
+        let todos = [];
+        let transactions = [];
+        let currentTodoFilter = 'all';
+
+        // Key penyimpanan unik per akun pengguna
+        function getUserTodoKey() {
+            return `rencanaku_todos_${currentUser.username.toLowerCase()}`;
+        }
+
+        function getUserFinanceKey() {
+            return `rencanaku_finance_${currentUser.username.toLowerCase()}`;
+        }
+
+        function loadUserData() {
+            if (!currentUser) return;
+            todos = JSON.parse(safeLS.getItem(getUserTodoKey())) || [];
+            transactions = JSON.parse(safeLS.getItem(getUserFinanceKey())) || [];
+        }
+
+        // Fungsi simpan ke localStorage per akun
+        function saveData() {
+            if (!currentUser) return;
+            safeLS.setItem(getUserTodoKey(), JSON.stringify(todos));
+            safeLS.setItem(getUserFinanceKey(), JSON.stringify(transactions));
+        }
+
+        // Tampilkan pesan error/sukses di halaman Auth
+        function showAuthAlert(message, type = 'error') {
+            const alertEl = document.getElementById('auth-alert');
+            alertEl.classList.remove('hidden', 'bg-rose-50', 'text-rose-600', 'border-rose-200', 'bg-emerald-50', 'text-emerald-600', 'border-emerald-200');
+            if (type === 'error') {
+                alertEl.classList.add('bg-rose-50', 'text-rose-600', 'border', 'border-rose-200');
+                alertEl.innerHTML = `<i class="fa-solid fa-circle-exclamation"></i><span>${escapeHtml(message)}</span>`;
+            } else {
+                alertEl.classList.add('bg-emerald-50', 'text-emerald-600', 'border', 'border-emerald-200');
+                alertEl.innerHTML = `<i class="fa-solid fa-circle-check"></i><span>${escapeHtml(message)}</span>`;
+            }
+        }
+
+        function switchAuthTab(tab) {
+            const loginForm = document.getElementById('login-form');
+            const registerForm = document.getElementById('register-form');
+            const tabLogin = document.getElementById('auth-tab-login');
+            const tabRegister = document.getElementById('auth-tab-register');
+            const alertEl = document.getElementById('auth-alert');
+
+            alertEl.classList.add('hidden');
+
+            if (tab === 'login') {
+                loginForm.classList.remove('hidden');
+                registerForm.classList.add('hidden');
+                tabLogin.className = 'flex-1 py-2 rounded-lg text-sm font-semibold transition bg-white text-brand shadow-sm';
+                tabRegister.className = 'flex-1 py-2 rounded-lg text-sm font-semibold transition text-slate-500 hover:text-brand';
+            } else {
+                loginForm.classList.add('hidden');
+                registerForm.classList.remove('hidden');
+                tabRegister.className = 'flex-1 py-2 rounded-lg text-sm font-semibold transition bg-white text-brand shadow-sm';
+                tabLogin.className = 'flex-1 py-2 rounded-lg text-sm font-semibold transition text-slate-500 hover:text-brand';
+            }
+        }
+
+        // Handle Daftar Akun (Register)
+        document.getElementById('register-form').addEventListener('submit', function(e) {
+            e.preventDefault();
+            const name = document.getElementById('reg-name').value.trim();
+            const username = document.getElementById('reg-username').value.trim().toLowerCase();
+            const password = document.getElementById('reg-password').value;
+
+            if (!name || !username || !password) {
+                showAuthAlert('Semua kolom wajib diisi.');
+                return;
+            }
+
+            if (users.some(u => u.username === username)) {
+                showAuthAlert('Email / Username sudah terdaftar. Silakan masuk.');
+                return;
+            }
+
+            const newUser = { name, username, password };
+            users.push(newUser);
+            safeLS.setItem(USERS_STORAGE_KEY, JSON.stringify(users));
+
+            // Reset form & arahkan ke login
+            this.reset();
+            switchAuthTab('login');
+            document.getElementById('login-username').value = username;
+            showAuthAlert('Akun berhasil dibuat! Silakan masuk.', 'success');
+        });
+
+        // Handle Masuk (Login)
+        document.getElementById('login-form').addEventListener('submit', function(e) {
+            e.preventDefault();
+            const username = document.getElementById('login-username').value.trim().toLowerCase();
+            const password = document.getElementById('login-password').value;
+
+            const user = users.find(u => u.username === username);
+            if (!user) {
+                showAuthAlert('Akun tidak ditemukan. Silakan daftar terlebih dahulu.');
+                return;
+            }
+            if (user.password !== password) {
+                showAuthAlert('Password salah. Silakan coba lagi.');
+                return;
+            }
+
+            currentUser = { name: user.name, username: user.username };
+            safeLS.setItem(SESSION_STORAGE_KEY, JSON.stringify(currentUser));
+            this.reset();
+            initAppView();
+            showToast(`Halo, ${currentUser.name}!`);
+        });
+
+        // Handle Keluar (Logout)
+        function logout() {
+            currentUser = null;
+            safeLS.removeItem(SESSION_STORAGE_KEY);
+            document.getElementById('app-screen').classList.add('hidden');
+            document.getElementById('auth-screen').classList.remove('hidden');
+            document.getElementById('auth-alert').classList.add('hidden');
+            switchAuthTab('login');
+            showToast('Anda telah keluar.');
+        }
+
+        function initAppView() {
+            if (currentUser) {
+                document.getElementById('auth-screen').classList.add('hidden');
+                document.getElementById('app-screen').classList.remove('hidden');
+                loadUserData();
+                updateDateTimeAndGreeting();
+                renderTodos();
+                renderFinance();
+            } else {
+                document.getElementById('auth-screen').classList.remove('hidden');
+                document.getElementById('app-screen').classList.add('hidden');
+            }
+        }
+
+        // ==========================================
+        // 2. UTILITAS (TANGGAL, RUPIAH, TOAST)
+        // ==========================================
+        function updateDateTimeAndGreeting() {
+            const now = new Date();
+            const hour = now.getHours();
+            let greeting = 'Selamat Malam';
+            if (hour >= 4 && hour < 11) greeting = 'Selamat Pagi';
+            else if (hour >= 11 && hour < 15) greeting = 'Selamat Siang';
+            else if (hour >= 15 && hour < 18) greeting = 'Selamat Sore';
+
+            const userName = currentUser ? currentUser.name : '';
+            document.getElementById('greeting-text').textContent = userName ? `${greeting}, ${userName}!` : `${greeting}!`;
+
+            const options = { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' };
+            document.getElementById('current-date').textContent = now.toLocaleDateString('id-ID', options);
+        }
+
+        function formatRupiah(angka) {
+            return new Intl.NumberFormat('id-ID', {
+                style: 'currency',
+                currency: 'IDR',
+                minimumFractionDigits: 0,
+                maximumFractionDigits: 0
+            }).format(angka);
+        }
+
+        let toastTimeout;
+        function showToast(message) {
+            const toast = document.getElementById('toast');
+            const toastMsg = document.getElementById('toast-message');
+            toastMsg.textContent = message;
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                toast.classList.add('translate-y-20', 'opacity-0');
+            }, 2500);
+        }
+
+        // ==========================================
+        // 3. NAVIGASI TAB
+        // ==========================================
+        function switchTab(tab) {
+            const sectionTodo = document.getElementById('section-todo');
+            const sectionFinance = document.getElementById('section-finance');
+            const btnTodo = document.getElementById('tab-todo');
+            const btnFinance = document.getElementById('tab-finance');
+
+            const activeClasses = ['bg-white', 'text-brand', 'shadow-sm'];
+            const inactiveClasses = ['text-blue-100', 'hover:bg-white/10', 'hover:text-white'];
+
+            if (tab === 'todo') {
+                sectionTodo.classList.remove('hidden');
+                sectionFinance.classList.add('hidden');
+                btnTodo.classList.add(...activeClasses);
+                btnTodo.classList.remove(...inactiveClasses);
+                btnFinance.classList.remove(...activeClasses);
+                btnFinance.classList.add(...inactiveClasses);
+            } else {
+                sectionTodo.classList.add('hidden');
+                sectionFinance.classList.remove('hidden');
+                btnFinance.classList.add(...activeClasses);
+                btnFinance.classList.remove(...inactiveClasses);
+                btnTodo.classList.remove(...activeClasses);
+                btnTodo.classList.add(...inactiveClasses);
+            }
+        }
+
+        // ==========================================
+        // 4. FITUR TO-DO LIST
+        // ==========================================
+        function renderTodos() {
+            const listEl = document.getElementById('todo-list');
+            const emptyEl = document.getElementById('todo-empty');
+            listEl.innerHTML = '';
+
+            // Hitung progres keseluruhan
+            const total = todos.length;
+            const completedCount = todos.filter(t => t.completed).length;
+            const percent = total === 0 ? 0 : Math.round((completedCount / total) * 100);
+
+            document.getElementById('todo-summary-text').textContent = `${completedCount} dari ${total} tugas selesai`;
+            document.getElementById('todo-progress-percent').textContent = `${percent}%`;
+            document.getElementById('todo-progress-bar').style.width = `${percent}%`;
+
+            // Terapkan filter
+            const filtered = todos.filter(t => {
+                if (currentTodoFilter === 'active') return !t.completed;
+                if (currentTodoFilter === 'completed') return t.completed;
+                return true;
+            });
+
+            if (filtered.length === 0) {
+                emptyEl.classList.remove('hidden');
+                return;
+            }
+            emptyEl.classList.add('hidden');
+
+            // Render setiap item tugas
+            filtered.forEach(todo => {
+                const badgeColor = {
+                    'Tinggi': 'bg-rose-50 text-rose-600 border-rose-200',
+                    'Sedang': 'bg-amber-50 text-amber-600 border-amber-200',
+                    'Rendah': 'bg-emerald-50 text-emerald-600 border-emerald-200'
+                }[todo.priority] || 'bg-slate-100 text-slate-600';
+
+                const li = document.createElement('li');
+                li.className = `flex items-center justify-between gap-3 p-3.5 rounded-xl border transition ${
+                    todo.completed ? 'bg-slate-50 border-slate-100' : 'bg-white border-slate-200/80 hover:border-brand/30'
+                }`;
+
+                li.innerHTML = `
+                    <div class="flex items-center gap-3 min-w-0 flex-1">
+                        <input type="checkbox" ${todo.completed ? 'checked' : ''} onchange="toggleTodo('${todo.id}')"
+                            class="w-5 h-5 rounded border-slate-300 text-brand focus:ring-brand cursor-pointer accent-[#1e3a8a]">
+                        <div class="min-w-0 flex-1">
+                            <p class="text-sm font-medium truncate ${todo.completed ? 'line-through text-slate-400' : 'text-slate-800'}">
+                                ${escapeHtml(todo.text)}
+                            </p>
+                            <span class="inline-block mt-1 text-[11px] font-semibold px-2 py-0.5 rounded-full border ${badgeColor}">
+                                ${todo.priority}
+                            </span>
+                        </div>
+                    </div>
+                    <button onclick="deleteTodo('${todo.id}')" title="Hapus tugas"
+                        class="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition">
+                        <i class="fa-solid fa-trash-can text-sm"></i>
+                    </button>
+                `;
+                listEl.appendChild(li);
+            });
+        }
+
+        function setTodoFilter(filter) {
+            currentTodoFilter = filter;
+            ['all', 'active', 'completed'].forEach(f => {
+                const btn = document.getElementById(`filter-${f}`);
+                if (f === filter) {
+                    btn.className = 'flex-1 sm:flex-none px-3.5 py-1.5 rounded-lg text-xs font-semibold transition bg-white text-brand shadow-sm';
+                } else {
+                    btn.className = 'flex-1 sm:flex-none px-3.5 py-1.5 rounded-lg text-xs font-semibold transition text-slate-600 hover:text-brand';
+                }
+            });
+            renderTodos();
+        }
+
+        document.getElementById('todo-form').addEventListener('submit', function(e) {
+            e.preventDefault();
+            const input = document.getElementById('todo-input');
+            const priority = document.getElementById('todo-priority').value;
+            const text = input.value.trim();
+
+            if (!text) return;
+
+            todos.unshift({
+                id: Date.now().toString(),
+                text,
+                priority,
+                completed: false
+            });
+
+            saveData();
+            renderTodos();
+            input.value = '';
+            showToast('Tugas baru ditambahkan!');
+        });
+
+        function toggleTodo(id) {
+            todos = todos.map(t => t.id === id ? { ...t, completed: !t.completed } : t);
+            saveData();
+            renderTodos();
+        }
+
+        function deleteTodo(id) {
+            todos = todos.filter(t => t.id !== id);
+            saveData();
+            renderTodos();
+            showToast('Tugas dihapus');
+        }
+
+        // ==========================================
+        // 5. FITUR KEUANGAN
+        // ==========================================
+        function renderFinance() {
+            const listEl = document.getElementById('finance-list');
+            const emptyEl = document.getElementById('finance-empty');
+            listEl.innerHTML = '';
+
+            let totalIncome = 0;
+            let totalExpense = 0;
+
+            transactions.forEach(tx => {
+                if (tx.type === 'income') totalIncome += tx.amount;
+                else totalExpense += tx.amount;
+            });
+
+            const balance = totalIncome - totalExpense;
+
+            document.getElementById('total-income').textContent = formatRupiah(totalIncome);
+            document.getElementById('total-expense').textContent = formatRupiah(totalExpense);
+            document.getElementById('total-balance').textContent = formatRupiah(balance);
+            document.getElementById('tx-count').textContent = `${transactions.length} Transaksi`;
+
+            if (transactions.length === 0) {
+                emptyEl.classList.remove('hidden');
+                return;
+            }
+            emptyEl.classList.add('hidden');
+
+            transactions.forEach(tx => {
+                const isIncome = tx.type === 'income';
+                const li = document.createElement('li');
+                li.className = 'flex items-center justify-between gap-3 p-3.5 rounded-xl border border-slate-200/80 hover:border-brand/30 transition bg-white';
+
+                li.innerHTML = `
+                    <div class="flex items-center gap-3 min-w-0 flex-1">
+                        <div class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
+                            isIncome ? 'bg-emerald-50 text-emerald-600' : 'bg-rose-50 text-rose-600'
+                        }">
+                            <i class="fa-solid ${isIncome ? 'fa-arrow-down' : 'fa-arrow-up'} text-sm"></i>
+                        </div>
+                        <div class="min-w-0 flex-1">
+                            <p class="text-sm font-semibold text-slate-800 truncate">${escapeHtml(tx.name)}</p>
+                            <p class="text-xs text-slate-400 mt-0.5">${tx.date}</p>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-3 shrink-0">
+                        <span class="text-sm font-bold ${isIncome ? 'text-emerald-600' : 'text-rose-600'}">
+                            ${isIncome ? '+' : '-'} ${formatRupiah(tx.amount)}
+                        </span>
+                        <button onclick="deleteTransaction('${tx.id}')" title="Hapus transaksi"
+                            class="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition">
+                            <i class="fa-solid fa-trash-can text-sm"></i>
+                        </button>
+                    </div>
+                `;
+                listEl.appendChild(li);
+            });
+        }
+
+        document.getElementById('finance-form').addEventListener('submit', function(e) {
+            e.preventDefault();
+            const nameInput = document.getElementById('tx-name');
+            const amountInput = document.getElementById('tx-amount');
+            const typeInput = document.getElementById('tx-type');
+
+            const name = nameInput.value.trim();
+            const amount = parseInt(amountInput.value, 10);
+            const type = typeInput.value;
+
+            if (!name || isNaN(amount) || amount <= 0) return;
+
+            const today = new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+
+            transactions.unshift({
+                id: Date.now().toString(),
+                name,
+                amount,
+                type,
+                date: today
+            });
+
+            saveData();
+            renderFinance();
+            nameInput.value = '';
+            amountInput.value = '';
+            showToast('Transaksi berhasil dicatat!');
+        });
+
+        function deleteTransaction(id) {
+            transactions = transactions.filter(tx => tx.id !== id);
+            saveData();
+            renderFinance();
+            showToast('Transaksi dihapus');
+        }
+
+        // Keamanan sederhana untuk mencegah XSS
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        // ==========================================
+        // 6. INISIALISASI SAAT HALAMAN DIMUAT
+        // ==========================================
+        initAppView();
+    </script>
+</body>
+</html>
