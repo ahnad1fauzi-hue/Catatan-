@@ -78,7 +78,7 @@ const P=['Subuh','Dzuhur','Ashar','Maghrib','Isya'];
 const S=[['jm','Berjamaah'],['tp','Tepat waktu'],['tl','Terlambat/qadha'],['lw','Terlewat']];
 const SUN=['Tahajud','Dhuha','Rawatib','Witir'];
 // [lintang, bujur, zona waktu]
-const C={Cikarang:[-6.26111, 107.15278],{Bekasi:[-6.238,106.976,7],Jakarta:[-6.2,106.817,7],Bandung:[-6.917,107.619,7],Semarang:[-6.967,110.417,7],Yogyakarta:[-7.797,110.37,7],Surabaya:[-7.257,112.752,7],Medan:[3.595,98.672,7],Makassar:[-5.147,119.432,8],Jayapura:[-2.533,140.717,9]};
+const C={Bekasi:[-6.238,106.976,7],Jakarta:[-6.2,106.817,7],Bandung:[-6.917,107.619,7],Semarang:[-6.967,110.417,7],Yogyakarta:[-7.797,110.37,7],Surabaya:[-7.257,112.752,7],Medan:[3.595,98.672,7],Makassar:[-5.147,119.432,8],Jayapura:[-2.533,140.717,9]};
 let db={},city='Bekasi';
 try{db=JSON.parse(localStorage.getItem('sholat'))||{};city=localStorage.getItem('kota')||city}catch(e){}
 if(!C[city])city='Bekasi';
