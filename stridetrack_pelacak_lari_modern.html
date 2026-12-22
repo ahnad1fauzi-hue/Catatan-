@@ -1,0 +1,974 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>StrideTrack - Pelacak Lari Modern</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <!-- Chart.js untuk Grafik Progres -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Font Awesome untuk Ikon -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            lime: '#a3e635',
+                            emerald: '#10b981',
+                            cyan: '#06b6d4',
+                            dark: '#09090b',
+                            card: '#121215',
+                            border: '#27272a'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #09090b;
+            color: #f4f4f5;
+            font-family: 'Inter', sans-serif;
+            overflow-x: hidden;
+        }
+        /* Efek glow lembut sporty */
+        .glow-lime {
+            box-shadow: 0 0 25px -5px rgba(163, 230, 53, 0.25);
+        }
+        .glow-emerald {
+            box-shadow: 0 0 25px -5px rgba(16, 185, 129, 0.25);
+        }
+        /* Kustomisasi scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #121215;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #27272a;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #3f3f46;
+        }
+        /* Animasi pulse untuk indikator live */
+        @keyframes livePulse {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.4; transform: scale(1.2); }
+        }
+        .live-dot {
+            animation: livePulse 1.5s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col selection:bg-lime-400 selection:text-zinc-950">
+
+    <!-- Header / Navigasi -->
+    <header class="sticky top-0 z-40 bg-zinc-950/80 backdrop-blur-md border-b border-zinc-800/80">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-lime-400 to-emerald-500 flex items-center justify-center text-zinc-950 shadow-lg shadow-lime-400/20">
+                    <i class="fa-solid fa-person-running text-xl"></i>
+                </div>
+                <div>
+                    <h1 class="text-lg font-extrabold tracking-tight text-white leading-none">
+                        Stride<span class="text-lime-400">Track</span>
+                    </h1>
+                    <p class="text-[11px] text-zinc-400 font-medium tracking-wide uppercase mt-0.5">Pelacak Lari Harian</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-2 sm:gap-3">
+                <button onclick="openModal('manualRunModal')" class="inline-flex items-center gap-2 bg-lime-400 hover:bg-lime-300 active:scale-95 text-zinc-950 font-bold text-xs sm:text-sm px-3.5 sm:px-4 py-2 rounded-xl transition-all shadow-lg shadow-lime-400/15">
+                    <i class="fa-solid fa-plus"></i>
+                    <span class="hidden sm:inline">Catat Manual</span>
+                    <span class="sm:hidden">Catat</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Konten Utama -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6 sm:space-y-8">
+
+        <!-- 1. Ringkasan Statistik Dashboard -->
+        <section aria-label="Ringkasan Statistik">
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-5">
+                <!-- Total Jarak -->
+                <div class="bg-zinc-900/90 border border-zinc-800 rounded-2xl p-4 sm:p-5 hover:border-lime-400/40 transition-colors group">
+                    <div class="flex items-center justify-between mb-3">
+                        <span class="text-xs sm:text-sm font-medium text-zinc-400">Total Jarak</span>
+                        <div class="w-8 h-8 rounded-lg bg-lime-400/10 text-lime-400 flex items-center justify-center group-hover:scale-110 transition-transform">
+                            <i class="fa-solid fa-route text-sm"></i>
+                        </div>
+                    </div>
+                    <div class="flex items-baseline gap-1.5">
+                        <span id="statTotalDistance" class="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">0.00</span>
+                        <span class="text-xs sm:text-sm font-semibold text-lime-400">km</span>
+                    </div>
+                    <p id="statTotalRuns" class="text-[11px] sm:text-xs text-zinc-500 mt-1.5">0 sesi lari tercatat</p>
+                </div>
+
+                <!-- Total Waktu -->
+                <div class="bg-zinc-900/90 border border-zinc-800 rounded-2xl p-4 sm:p-5 hover:border-emerald-400/40 transition-colors group">
+                    <div class="flex items-center justify-between mb-3">
+                        <span class="text-xs sm:text-sm font-medium text-zinc-400">Total Waktu</span>
+                        <div class="w-8 h-8 rounded-lg bg-emerald-400/10 text-emerald-400 flex items-center justify-center group-hover:scale-110 transition-transform">
+                            <i class="fa-solid fa-stopwatch text-sm"></i>
+                        </div>
+                    </div>
+                    <div class="flex items-baseline gap-1.5">
+                        <span id="statTotalTime" class="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">0j 0m</span>
+                    </div>
+                    <p class="text-[11px] sm:text-xs text-zinc-500 mt-1.5">Akumulasi durasi aktif</p>
+                </div>
+
+                <!-- Rata-rata Pace -->
+                <div class="bg-zinc-900/90 border border-zinc-800 rounded-2xl p-4 sm:p-5 hover:border-cyan-400/40 transition-colors group">
+                    <div class="flex items-center justify-between mb-3">
+                        <span class="text-xs sm:text-sm font-medium text-zinc-400">Rata-rata Pace</span>
+                        <div class="w-8 h-8 rounded-lg bg-cyan-400/10 text-cyan-400 flex items-center justify-center group-hover:scale-110 transition-transform">
+                            <i class="fa-solid fa-gauge-high text-sm"></i>
+                        </div>
+                    </div>
+                    <div class="flex items-baseline gap-1.5">
+                        <span id="statAvgPace" class="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">0:00</span>
+                        <span class="text-xs sm:text-sm font-semibold text-cyan-400">/km</span>
+                    </div>
+                    <p class="text-[11px] sm:text-xs text-zinc-500 mt-1.5">Kecepatan rata-rata</p>
+                </div>
+
+                <!-- Total Kalori -->
+                <div class="bg-zinc-900/90 border border-zinc-800 rounded-2xl p-4 sm:p-5 hover:border-orange-400/40 transition-colors group">
+                    <div class="flex items-center justify-between mb-3">
+                        <span class="text-xs sm:text-sm font-medium text-zinc-400">Total Kalori</span>
+                        <div class="w-8 h-8 rounded-lg bg-orange-400/10 text-orange-400 flex items-center justify-center group-hover:scale-110 transition-transform">
+                            <i class="fa-solid fa-fire text-sm"></i>
+                        </div>
+                    </div>
+                    <div class="flex items-baseline gap-1.5">
+                        <span id="statTotalCalories" class="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">0</span>
+                        <span class="text-xs sm:text-sm font-semibold text-orange-400">kkal</span>
+                    </div>
+                    <p class="text-[11px] sm:text-xs text-zinc-500 mt-1.5">Estimasi energi terbakar</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Grid Tengah: Live Run Tracker & Grafik Progres -->
+        <section class="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6">
+            
+            <!-- 2. Live Run Stopwatch / Tracker -->
+            <div class="lg:col-span-5 bg-zinc-900/90 border border-zinc-800 rounded-2xl p-5 sm:p-6 flex flex-col justify-between relative overflow-hidden">
+                <!-- Aksen gradasi atas -->
+                <div class="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-lime-400 via-emerald-400 to-cyan-400"></div>
+
+                <div>
+                    <div class="flex items-center justify-between mb-5">
+                        <div class="flex items-center gap-2">
+                            <span id="liveIndicator" class="w-2.5 h-2.5 rounded-full bg-zinc-600"></span>
+                            <h2 class="text-base sm:text-lg font-bold text-white">Live Run Tracker</h2>
+                        </div>
+                        <span id="liveStatusText" class="text-xs font-semibold px-2.5 py-1 rounded-full bg-zinc-800 text-zinc-400">Siap</span>
+                    </div>
+
+                    <!-- Tampilan Timer Utama -->
+                    <div class="bg-zinc-950/90 border border-zinc-800/80 rounded-2xl p-5 text-center mb-5">
+                        <p class="text-xs font-medium text-zinc-500 uppercase tracking-widest mb-1">Durasi Berjalan</p>
+                        <div id="timerDisplay" class="text-4xl sm:text-5xl font-black font-mono tracking-tight text-white">
+                            00:00:00
+                        </div>
+                        <div class="grid grid-cols-3 gap-2 mt-5 pt-4 border-t border-zinc-800/80">
+                            <div>
+                                <p class="text-[11px] text-zinc-500 font-medium">Jarak (km)</p>
+                                <p id="liveDistanceDisplay" class="text-lg sm:text-xl font-bold text-lime-400">0.00</p>
+                            </div>
+                            <div>
+                                <p class="text-[11px] text-zinc-500 font-medium">Pace Saat Ini</p>
+                                <p id="livePaceDisplay" class="text-lg sm:text-xl font-bold text-cyan-400">0:00</p>
+                            </div>
+                            <div>
+                                <p class="text-[11px] text-zinc-500 font-medium">Kalori</p>
+                                <p id="liveCaloriesDisplay" class="text-lg sm:text-xl font-bold text-orange-400">0</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Simulasi / Input Jarak Manual -->
+                    <div class="mb-5 bg-zinc-950/50 border border-zinc-800/60 rounded-xl p-3.5">
+                        <div class="flex items-center justify-between mb-2">
+                            <label class="text-xs font-medium text-zinc-400 flex items-center gap-1.5">
+                                <i class="fa-solid fa-sliders text-lime-400"></i>
+                                Simulasi / Tambah Jarak
+                            </label>
+                            <label class="flex items-center gap-1.5 text-[11px] text-zinc-400 cursor-pointer select-none">
+                                <input type="checkbox" id="autoDistanceToggle" checked class="accent-lime-400 rounded cursor-pointer">
+                                Auto-estimasi
+                            </label>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <input type="range" id="distanceSlider" min="0" max="42" step="0.1" value="0" class="flex-1 accent-lime-400 cursor-pointer">
+                            <div class="flex gap-1">
+                                <button type="button" onclick="addLiveDistance(0.1)" class="px-2 py-1 text-xs font-bold bg-zinc-800 hover:bg-zinc-700 text-zinc-200 rounded-lg transition">+0.1</button>
+                                <button type="button" onclick="addLiveDistance(0.5)" class="px-2 py-1 text-xs font-bold bg-zinc-800 hover:bg-zinc-700 text-zinc-200 rounded-lg transition">+0.5</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Tombol Kontrol Live Run -->
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                    <button id="btnStart" onclick="startTimer()" class="col-span-2 sm:col-span-2 bg-lime-400 hover:bg-lime-300 active:scale-95 text-zinc-950 font-bold py-3 px-4 rounded-xl transition-all flex items-center justify-center gap-2 shadow-lg shadow-lime-400/15">
+                        <i class="fa-solid fa-play"></i>
+                        Mulai
+                    </button>
+                    <button id="btnPause" onclick="pauseTimer()" class="hidden col-span-2 sm:col-span-2 bg-amber-400 hover:bg-amber-300 active:scale-95 text-zinc-950 font-bold py-3 px-4 rounded-xl transition-all flex items-center justify-center gap-2">
+                        <i class="fa-solid fa-pause"></i>
+                        Jeda
+                    </button>
+                    <button id="btnFinish" onclick="finishAndSaveRun()" disabled class="bg-emerald-500 hover:bg-emerald-400 disabled:bg-zinc-800 disabled:text-zinc-500 disabled:cursor-not-allowed active:scale-95 text-zinc-950 font-bold py-3 px-3 rounded-xl transition-all flex items-center justify-center gap-1.5 text-sm">
+                        <i class="fa-solid fa-flag-checkered"></i>
+                        Simpan
+                    </button>
+                    <button id="btnReset" onclick="resetTimer()" class="bg-zinc-800 hover:bg-zinc-700 active:scale-95 text-zinc-300 font-semibold py-3 px-3 rounded-xl transition-all flex items-center justify-center gap-1.5 text-sm">
+                        <i class="fa-solid fa-rotate-left"></i>
+                        Reset
+                    </button>
+                </div>
+            </div>
+
+            <!-- 5. Grafik Progres Jarak Lari -->
+            <div class="lg:col-span-7 bg-zinc-900/90 border border-zinc-800 rounded-2xl p-5 sm:p-6 flex flex-col">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+                    <div>
+                        <h2 class="text-base sm:text-lg font-bold text-white">Progres Jarak Lari</h2>
+                        <p class="text-xs text-zinc-400">Visualisasi 7 sesi lari terakhir Anda (km)</p>
+                    </div>
+                    <div class="flex items-center gap-2 text-xs text-zinc-400 bg-zinc-950/80 border border-zinc-800 px-3 py-1.5 rounded-lg self-start sm:self-auto">
+                        <span class="w-2.5 h-2.5 rounded-sm bg-lime-400 inline-block"></span>
+                        Jarak (km)
+                    </div>
+                </div>
+                <div class="flex-1 relative min-h-[240px] sm:min-h-[280px] w-full">
+                    <canvas id="distanceChart"></canvas>
+                </div>
+            </div>
+        </section>
+
+        <!-- 4. Riwayat Lari (Run History) -->
+        <section class="bg-zinc-900/90 border border-zinc-800 rounded-2xl overflow-hidden">
+            <div class="p-5 sm:p-6 border-b border-zinc-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                    <h2 class="text-base sm:text-lg font-bold text-white">Riwayat Lari</h2>
+                    <p class="text-xs text-zinc-400">Daftar seluruh sesi lari yang tersimpan di perangkat ini</p>
+                </div>
+                <div class="flex items-center gap-2">
+                    <select id="filterType" onchange="renderRunHistory()" class="bg-zinc-950 border border-zinc-800 text-zinc-200 text-xs sm:text-sm rounded-xl px-3 py-2 focus:outline-none focus:border-lime-400 cursor-pointer">
+                        <option value="Semua">Semua Tipe</option>
+                        <option value="Easy Run">Easy Run</option>
+                        <option value="Tempo">Tempo</option>
+                        <option value="Interval">Interval</option>
+                        <option value="Long Run">Long Run</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Tabel untuk Desktop & Tablet -->
+            <div class="hidden md:block overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="bg-zinc-950/60 text-zinc-400 text-xs uppercase tracking-wider border-b border-zinc-800">
+                            <th class="px-6 py-3.5 font-semibold">Tanggal</th>
+                            <th class="px-6 py-3.5 font-semibold">Tipe Lari</th>
+                            <th class="px-6 py-3.5 font-semibold">Jarak</th>
+                            <th class="px-6 py-3.5 font-semibold">Durasi</th>
+                            <th class="px-6 py-3.5 font-semibold">Pace</th>
+                            <th class="px-6 py-3.5 font-semibold">Kalori</th>
+                            <th class="px-6 py-3.5 font-semibold">Catatan / Lokasi</th>
+                            <th class="px-6 py-3.5 font-semibold text-right">Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody id="runTableBody" class="divide-y divide-zinc-800/70 text-sm">
+                        <!-- Diisi oleh JavaScript -->
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Kartu untuk Mobile -->
+            <div id="runCardList" class="md:hidden divide-y divide-zinc-800/70">
+                <!-- Diisi oleh JavaScript -->
+            </div>
+
+            <!-- Tampilan jika kosong -->
+            <div id="emptyHistoryState" class="hidden py-14 px-4 text-center">
+                <div class="w-14 h-14 mx-auto rounded-2xl bg-zinc-800/80 flex items-center justify-center text-zinc-500 mb-3">
+                    <i class="fa-solid fa-shoe-prints text-2xl"></i>
+                </div>
+                <h3 class="text-sm font-bold text-zinc-200">Belum ada sesi lari</h3>
+                <p class="text-xs text-zinc-500 mt-1 mb-4">Mulai gunakan Live Run Tracker atau catat sesi lari pertama Anda secara manual.</p>
+                <button onclick="openModal('manualRunModal')" class="inline-flex items-center gap-2 bg-zinc-800 hover:bg-zinc-700 text-lime-400 text-xs font-bold px-4 py-2 rounded-xl transition">
+                    <i class="fa-solid fa-plus"></i> Catat Sesi Pertama
+                </button>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="border-t border-zinc-800/80 py-5 mt-8">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-zinc-500">
+            <p>&copy; 2026 <span class="text-zinc-300 font-semibold">StrideTrack</span>. Data tersimpan otomatis di browser Anda.</p>
+            <button onclick="resetDemoData()" class="text-zinc-500 hover:text-lime-400 transition underline underline-offset-2">
+                Muat Ulang Data Contoh
+            </button>
+        </div>
+    </footer>
+
+    <!-- 3. Modal Form Catat Sesi Lari Manual -->
+    <div id="manualRunModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+        <div class="bg-zinc-900 border border-zinc-800 rounded-2xl w-full max-w-md shadow-2xl overflow-hidden animate-[fadeIn_0.2s_ease-out]">
+            <div class="px-6 py-4 border-b border-zinc-800 flex items-center justify-between">
+                <h3 class="text-base font-bold text-white flex items-center gap-2">
+                    <i class="fa-solid fa-pen-to-square text-lime-400"></i>
+                    Catat Sesi Lari Manual
+                </h3>
+                <button onclick="closeModal('manualRunModal')" class="w-8 h-8 rounded-lg hover:bg-zinc-800 text-zinc-400 hover:text-white flex items-center justify-center transition">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <form id="manualRunForm" onsubmit="handleManualSubmit(event)" class="p-6 space-y-4">
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label for="inputDate" class="block text-xs font-medium text-zinc-400 mb-1.5">Tanggal</label>
+                        <input type="date" id="inputDate" required class="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-lime-400">
+                    </div>
+                    <div>
+                        <label for="inputType" class="block text-xs font-medium text-zinc-400 mb-1.5">Tipe Lari</label>
+                        <select id="inputType" required class="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-lime-400">
+                            <option value="Easy Run">Easy Run</option>
+                            <option value="Tempo">Tempo</option>
+                            <option value="Interval">Interval</option>
+                            <option value="Long Run">Long Run</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div>
+                    <label for="inputDistance" class="block text-xs font-medium text-zinc-400 mb-1.5">Jarak (km)</label>
+                    <input type="number" id="inputDistance" step="0.01" min="0.1" placeholder="Contoh: 5.25" required class="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-lime-400">
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label for="inputMinutes" class="block text-xs font-medium text-zinc-400 mb-1.5">Durasi (Menit)</label>
+                        <input type="number" id="inputMinutes" min="0" placeholder="30" required class="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-lime-400">
+                    </div>
+                    <div>
+                        <label for="inputSeconds" class="block text-xs font-medium text-zinc-400 mb-1.5">Durasi (Detik)</label>
+                        <input type="number" id="inputSeconds" min="0" max="59" value="0" required class="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-lime-400">
+                    </div>
+                </div>
+
+                <div>
+                    <label for="inputNotes" class="block text-xs font-medium text-zinc-400 mb-1.5">Catatan / Lokasi</label>
+                    <input type="text" id="inputNotes" placeholder="Contoh: GBK Senayan, cuaca cerah" class="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-lime-400">
+                </div>
+
+                <div class="pt-2 flex items-center gap-3">
+                    <button type="button" onclick="closeModal('manualRunModal')" class="flex-1 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 font-semibold text-sm py-2.5 rounded-xl transition">
+                        Batal
+                    </button>
+                    <button type="submit" class="flex-1 bg-lime-400 hover:bg-lime-300 text-zinc-950 font-bold text-sm py-2.5 rounded-xl transition shadow-lg shadow-lime-400/15">
+                        Simpan Sesi
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal Konfirmasi Hapus (Pengganti confirm()) -->
+    <div id="deleteConfirmModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+        <div class="bg-zinc-900 border border-zinc-800 rounded-2xl w-full max-w-sm p-6 text-center shadow-2xl">
+            <div class="w-12 h-12 mx-auto rounded-2xl bg-red-500/10 text-red-400 flex items-center justify-center mb-3">
+                <i class="fa-solid fa-trash-can text-xl"></i>
+            </div>
+            <h3 class="text-base font-bold text-white">Hapus Sesi Lari?</h3>
+            <p class="text-xs text-zinc-400 mt-1 mb-5">Data yang sudah dihapus tidak dapat dikembalikan lagi.</p>
+            <div class="flex gap-3">
+                <button onclick="closeModal('deleteConfirmModal')" class="flex-1 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 font-semibold text-sm py-2.5 rounded-xl transition">
+                    Batal
+                </button>
+                <button onclick="confirmDeleteRun()" class="flex-1 bg-red-500 hover:bg-red-400 text-white font-bold text-sm py-2.5 rounded-xl transition">
+                    Ya, Hapus
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification (Pengganti alert()) -->
+    <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- Logika JavaScript -->
+    <script>
+        const STORAGE_KEY = 'stridetrack_runs_v1';
+        let runs = [];
+        let distanceChart = null;
+        let pendingDeleteId = null;
+
+        // Variabel Live Timer
+        let timerInterval = null;
+        let isRunning = false;
+        let elapsedSeconds = 0;
+        let liveDistanceKm = 0;
+
+        // Data contoh awal (dummy data)
+        function getDefaultDummyData() {
+            const today = new Date();
+            const daysAgo = (n) => {
+                const d = new Date(today);
+                d.setDate(d.getDate() - n);
+                return d.toISOString().split('T')[0];
+            };
+            return [
+                {
+                    id: 'run-1',
+                    date: daysAgo(12),
+                    type: 'Easy Run',
+                    distanceKm: 4.5,
+                    durationSec: 1710, // 28:30
+                    notes: 'Jogging santai pagi hari di taman komplek'
+                },
+                {
+                    id: 'run-2',
+                    date: daysAgo(9),
+                    type: 'Tempo',
+                    distanceKm: 6.2,
+                    durationSec: 2046, // 34:06
+                    notes: 'Latihan tempo stabil, angin lumayan kencang'
+                },
+                {
+                    id: 'run-3',
+                    date: daysAgo(6),
+                    type: 'Interval',
+                    distanceKm: 5.0,
+                    durationSec: 1550, // 25:50
+                    notes: '8x400m sprint cepat + jog recovery'
+                },
+                {
+                    id: 'run-4',
+                    date: daysAgo(3),
+                    type: 'Easy Run',
+                    distanceKm: 5.5,
+                    durationSec: 2090, // 34:50
+                    notes: 'Pemulihan kaki sambil menikmati sore'
+                },
+                {
+                    id: 'run-5',
+                    date: daysAgo(1),
+                    type: 'Long Run',
+                    distanceKm: 10.2,
+                    durationSec: 3672, // 61:12
+                    notes: 'Car Free Day Sudirman - GBK, target 10K tercapai!'
+                }
+            ];
+        }
+
+        // Inisialisasi aplikasi saat halaman selesai dimuat
+        document.addEventListener('DOMContentLoaded', () => {
+            // Set tanggal default input form ke hari ini
+            document.getElementById('inputDate').value = new Date().toISOString().split('T')[0];
+
+            // Event listener slider jarak live run
+            const slider = document.getElementById('distanceSlider');
+            slider.addEventListener('input', (e) => {
+                liveDistanceKm = parseFloat(e.target.value);
+                updateLiveUI();
+            });
+
+            loadRuns();
+            renderAll();
+        });
+
+        // Muat data dari localStorage
+        function loadRuns() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (raw) {
+                    runs = JSON.parse(raw);
+                } else {
+                    runs = getDefaultDummyData();
+                    saveRuns();
+                }
+            } catch (error) {
+                console.error('Gagal membaca localStorage:', error);
+                runs = getDefaultDummyData();
+            }
+        }
+
+        // Simpan data ke localStorage
+        function saveRuns() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(runs));
+            } catch (error) {
+                console.error('Gagal menyimpan ke localStorage:', error);
+                showToast('Gagal menyimpan data di browser.', 'error');
+            }
+        }
+
+        // Muat ulang data contoh
+        function resetDemoData() {
+            runs = getDefaultDummyData();
+            saveRuns();
+            renderAll();
+            showToast('Data contoh berhasil dimuat ulang!', 'success');
+        }
+
+        // Format durasi HH:MM:SS
+        function formatHMS(totalSeconds) {
+            const hrs = Math.floor(totalSeconds / 3600);
+            const mins = Math.floor((totalSeconds % 3600) / 60);
+            const secs = Math.floor(totalSeconds % 60);
+            return [hrs, mins, secs].map(v => String(v).padStart(2, '0')).join(':');
+        }
+
+        // Format durasi ringkas untuk riwayat (mis: 34m 06d atau 1j 01m)
+        function formatShortDuration(totalSeconds) {
+            const hrs = Math.floor(totalSeconds / 3600);
+            const mins = Math.floor((totalSeconds % 3600) / 60);
+            const secs = Math.floor(totalSeconds % 60);
+            if (hrs > 0) {
+                return `${hrs}j ${mins}m`;
+            }
+            return `${mins}m ${String(secs).padStart(2, '0')}d`;
+        }
+
+        // Hitung Pace (menit:detik per km)
+        function calculatePace(durationSec, distanceKm) {
+            if (!distanceKm || distanceKm <= 0 || !durationSec || durationSec <= 0) {
+                return '0:00';
+            }
+            const paceSecPerKm = durationSec / distanceKm;
+            const mins = Math.floor(paceSecPerKm / 60);
+            const secs = Math.floor(paceSecPerKm % 60);
+            return `${mins}:${String(secs).padStart(2, '0')}`;
+        }
+
+        // Estimasi Kalori (rata-rata ~65 kkal per km)
+        function estimateCalories(distanceKm) {
+            return Math.round((distanceKm || 0) * 65);
+        }
+
+        // Format tanggal Indonesia
+        function formatDateIndo(dateStr) {
+            const options = { day: 'numeric', month: 'short', year: 'numeric' };
+            const d = new Date(dateStr + 'T00:00:00');
+            return isNaN(d) ? dateStr : d.toLocaleDateString('id-ID', options);
+        }
+
+        // Badge warna berdasarkan tipe lari
+        function getTypeBadgeClass(type) {
+            switch (type) {
+                case 'Easy Run': return 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30';
+                case 'Tempo': return 'bg-amber-500/15 text-amber-400 border-amber-500/30';
+                case 'Interval': return 'bg-rose-500/15 text-rose-400 border-rose-500/30';
+                case 'Long Run': return 'bg-cyan-500/15 text-cyan-400 border-cyan-500/30';
+                default: return 'bg-zinc-800 text-zinc-300 border-zinc-700';
+            }
+        }
+
+        // Render seluruh komponen
+        function renderAll() {
+            renderStats();
+            renderRunHistory();
+            renderChart();
+        }
+
+        // 1. Render Ringkasan Statistik
+        function renderStats() {
+            const totalDistance = runs.reduce((sum, r) => sum + Number(r.distanceKm), 0);
+            const totalDurationSec = runs.reduce((sum, r) => sum + Number(r.durationSec), 0);
+            const totalCalories = estimateCalories(totalDistance);
+            const avgPace = calculatePace(totalDurationSec, totalDistance);
+
+            const totalHrs = Math.floor(totalDurationSec / 3600);
+            const totalMins = Math.floor((totalDurationSec % 3600) / 60);
+
+            document.getElementById('statTotalDistance').textContent = totalDistance.toFixed(2);
+            document.getElementById('statTotalRuns').textContent = `${runs.length} sesi lari tercatat`;
+            document.getElementById('statTotalTime').textContent = `${totalHrs}j ${totalMins}m`;
+            document.getElementById('statAvgPace').textContent = avgPace;
+            document.getElementById('statTotalCalories').textContent = totalCalories.toLocaleString('id-ID');
+        }
+
+        // 4. Render Riwayat Lari (Tabel Desktop & Kartu Mobile)
+        function renderRunHistory() {
+            const filter = document.getElementById('filterType').value;
+            const tableBody = document.getElementById('runTableBody');
+            const cardList = document.getElementById('runCardList');
+            const emptyState = document.getElementById('emptyHistoryState');
+
+            const filteredRuns = [...runs]
+                .filter(r => filter === 'Semua' || r.type === filter)
+                .sort((a, b) => new Date(b.date) - new Date(a.date));
+
+            if (filteredRuns.length === 0) {
+                tableBody.innerHTML = '';
+                cardList.innerHTML = '';
+                emptyState.classList.remove('hidden');
+                return;
+            }
+            emptyState.classList.add('hidden');
+
+            // Render Baris Tabel Desktop
+            tableBody.innerHTML = filteredRuns.map(run => {
+                const pace = calculatePace(run.durationSec, run.distanceKm);
+                const cals = estimateCalories(run.distanceKm);
+                const badgeClass = getTypeBadgeClass(run.type);
+                return `
+                    <tr class="hover:bg-zinc-800/40 transition-colors">
+                        <td class="px-6 py-4 whitespace-nowrap text-zinc-200 font-medium">${formatDateIndo(run.date)}</td>
+                        <td class="px-6 py-4 whitespace-nowrap">
+                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border ${badgeClass}">
+                                ${run.type}
+                            </span>
+                        </td>
+                        <td class="px-6 py-4 whitespace-nowrap font-bold text-lime-400">${Number(run.distanceKm).toFixed(2)} km</td>
+                        <td class="px-6 py-4 whitespace-nowrap text-zinc-300 font-mono text-xs">${formatShortDuration(run.durationSec)}</td>
+                        <td class="px-6 py-4 whitespace-nowrap text-cyan-400 font-semibold">${pace} /km</td>
+                        <td class="px-6 py-4 whitespace-nowrap text-orange-400 font-medium">${cals} kkal</td>
+                        <td class="px-6 py-4 text-zinc-400 max-w-xs truncate" title="${run.notes || '-'}">${run.notes || '-'}</td>
+                        <td class="px-6 py-4 whitespace-nowrap text-right">
+                            <button onclick="askDeleteRun('${run.id}')" class="p-2 rounded-lg text-zinc-500 hover:text-red-400 hover:bg-red-500/10 transition" title="Hapus sesi">
+                                <i class="fa-solid fa-trash-can"></i>
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+
+            // Render Kartu Mobile
+            cardList.innerHTML = filteredRuns.map(run => {
+                const pace = calculatePace(run.durationSec, run.distanceKm);
+                const cals = estimateCalories(run.distanceKm);
+                const badgeClass = getTypeBadgeClass(run.type);
+                return `
+                    <div class="p-4 space-y-3 hover:bg-zinc-800/30 transition">
+                        <div class="flex items-start justify-between">
+                            <div>
+                                <div class="flex items-center gap-2 mb-1">
+                                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold border ${badgeClass}">
+                                        ${run.type}
+                                    </span>
+                                    <span class="text-xs text-zinc-400">${formatDateIndo(run.date)}</span>
+                                </div>
+                                <p class="text-xs text-zinc-400 line-clamp-1">${run.notes || 'Tidak ada catatan'}</p>
+                            </div>
+                            <button onclick="askDeleteRun('${run.id}')" class="p-2 rounded-lg text-zinc-500 hover:text-red-400 hover:bg-red-500/10 transition">
+                                <i class="fa-solid fa-trash-can text-sm"></i>
+                            </button>
+                        </div>
+                        <div class="grid grid-cols-4 gap-2 bg-zinc-950/70 rounded-xl p-2.5 text-center border border-zinc-800/60">
+                            <div>
+                                <p class="text-[10px] text-zinc-500">Jarak</p>
+                                <p class="text-xs font-bold text-lime-400">${Number(run.distanceKm).toFixed(2)} km</p>
+                            </div>
+                            <div>
+                                <p class="text-[10px] text-zinc-500">Durasi</p>
+                                <p class="text-xs font-bold text-zinc-200">${formatShortDuration(run.durationSec)}</p>
+                            </div>
+                            <div>
+                                <p class="text-[10px] text-zinc-500">Pace</p>
+                                <p class="text-xs font-bold text-cyan-400">${pace}</p>
+                            </div>
+                            <div>
+                                <p class="text-[10px] text-zinc-500">Kalori</p>
+                                <p class="text-xs font-bold text-orange-400">${cals}</p>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // 5. Render Grafik Progres menggunakan Chart.js
+        function renderChart() {
+            const ctx = document.getElementById('distanceChart').getContext('2d');
+            
+            // Ambil maksimal 7 sesi terakhir urut dari terlama ke terbaru
+            const chartRuns = [...runs]
+                .sort((a, b) => new Date(a.date) - new Date(b.date))
+                .slice(-7);
+
+            const labels = chartRuns.map(r => {
+                const d = new Date(r.date + 'T00:00:00');
+                return d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short' });
+            });
+            const dataValues = chartRuns.map(r => Number(r.distanceKm));
+
+            if (distanceChart) {
+                distanceChart.destroy();
+            }
+
+            distanceChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: labels.length ? labels : ['Belum ada data'],
+                    datasets: [{
+                        label: 'Jarak (km)',
+                        data: dataValues.length ? dataValues : [0],
+                        backgroundColor: 'rgba(163, 230, 53, 0.85)',
+                        hoverBackgroundColor: '#bef264',
+                        borderRadius: 8,
+                        borderSkipped: false,
+                        barPercentage: 0.55
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            backgroundColor: '#18181b',
+                            titleColor: '#f4f4f5',
+                            bodyColor: '#a3e635',
+                            borderColor: '#27272a',
+                            borderWidth: 1,
+                            padding: 10,
+                            cornerRadius: 10,
+                            displayColors: false,
+                            callbacks: {
+                                label: (context) => `${context.parsed.y.toFixed(2)} km`
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            grid: { display: false },
+                            ticks: { color: '#a1a1aa', font: { size: 11, weight: '500' } }
+                        },
+                        y: {
+                            beginAtZero: true,
+                            grid: { color: 'rgba(39, 39, 42, 0.6)' },
+                            ticks: {
+                                color: '#71717a',
+                                font: { size: 11 },
+                                callback: (v) => v + ' km'
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        // --- Fungsi Live Run Timer ---
+        function startTimer() {
+            if (isRunning) return;
+            isRunning = true;
+
+            document.getElementById('btnStart').classList.add('hidden');
+            document.getElementById('btnPause').classList.remove('hidden');
+            document.getElementById('btnFinish').disabled = false;
+
+            const dot = document.getElementById('liveIndicator');
+            dot.classList.remove('bg-zinc-600');
+            dot.classList.add('bg-lime-400', 'live-dot');
+
+            const status = document.getElementById('liveStatusText');
+            status.textContent = 'Sedang Berjalan';
+            status.className = 'text-xs font-semibold px-2.5 py-1 rounded-full bg-lime-400/15 text-lime-400';
+
+            timerInterval = setInterval(() => {
+                elapsedSeconds++;
+                // Jika auto-estimasi aktif, tambah jarak simulasi (~pace 6:00/km -> 0.00278 km/detik)
+                if (document.getElementById('autoDistanceToggle').checked) {
+                    liveDistanceKm += 0.0028;
+                    document.getElementById('distanceSlider').value = Math.min(liveDistanceKm, 42).toFixed(1);
+                }
+                updateLiveUI();
+            }, 1000);
+        }
+
+        function pauseTimer() {
+            if (!isRunning) return;
+            isRunning = false;
+            clearInterval(timerInterval);
+
+            document.getElementById('btnStart').classList.remove('hidden');
+            document.getElementById('btnStart').innerHTML = '<i class="fa-solid fa-play"></i> Lanjut';
+            document.getElementById('btnPause').classList.add('hidden');
+
+            const dot = document.getElementById('liveIndicator');
+            dot.classList.remove('bg-lime-400', 'live-dot');
+            dot.classList.add('bg-amber-400');
+
+            const status = document.getElementById('liveStatusText');
+            status.textContent = 'Dijeda';
+            status.className = 'text-xs font-semibold px-2.5 py-1 rounded-full bg-amber-400/15 text-amber-400';
+        }
+
+        function resetTimer() {
+            clearInterval(timerInterval);
+            isRunning = false;
+            elapsedSeconds = 0;
+            liveDistanceKm = 0;
+
+            document.getElementById('distanceSlider').value = 0;
+            document.getElementById('btnStart').classList.remove('hidden');
+            document.getElementById('btnStart').innerHTML = '<i class="fa-solid fa-play"></i> Mulai';
+            document.getElementById('btnPause').classList.add('hidden');
+            document.getElementById('btnFinish').disabled = true;
+
+            const dot = document.getElementById('liveIndicator');
+            dot.className = 'w-2.5 h-2.5 rounded-full bg-zinc-600';
+
+            const status = document.getElementById('liveStatusText');
+            status.textContent = 'Siap';
+            status.className = 'text-xs font-semibold px-2.5 py-1 rounded-full bg-zinc-800 text-zinc-400';
+
+            updateLiveUI();
+        }
+
+        function addLiveDistance(amount) {
+            liveDistanceKm = Math.max(0, liveDistanceKm + amount);
+            document.getElementById('distanceSlider').value = Math.min(liveDistanceKm, 42).toFixed(1);
+            if (liveDistanceKm > 0) {
+                document.getElementById('btnFinish').disabled = false;
+            }
+            updateLiveUI();
+        }
+
+        function updateLiveUI() {
+            document.getElementById('timerDisplay').textContent = formatHMS(elapsedSeconds);
+            document.getElementById('liveDistanceDisplay').textContent = liveDistanceKm.toFixed(2);
+            document.getElementById('livePaceDisplay').textContent = calculatePace(elapsedSeconds, liveDistanceKm);
+            document.getElementById('liveCaloriesDisplay').textContent = estimateCalories(liveDistanceKm);
+        }
+
+        function finishAndSaveRun() {
+            if (elapsedSeconds < 5 && liveDistanceKm <= 0) {
+                showToast('Lari terlalu singkat untuk disimpan.', 'error');
+                return;
+            }
+            const distanceToSave = Math.max(0.01, Number(liveDistanceKm.toFixed(2)));
+            const newRun = {
+                id: 'run-' + Date.now(),
+                date: new Date().toISOString().split('T')[0],
+                type: distanceToSave >= 8 ? 'Long Run' : 'Easy Run',
+                distanceKm: distanceToSave,
+                durationSec: Math.max(1, elapsedSeconds),
+                notes: 'Direkam via Live Run Tracker'
+            };
+
+            runs.push(newRun);
+            saveRuns();
+            renderAll();
+            resetTimer();
+            showToast(`Sesi ${distanceToSave.toFixed(2)} km berhasil disimpan!`, 'success');
+        }
+
+        // --- Fungsi Modal & Form Manual ---
+        function openModal(id) {
+            const modal = document.getElementById(id);
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeModal(id) {
+            const modal = document.getElementById(id);
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function handleManualSubmit(e) {
+            e.preventDefault();
+            const date = document.getElementById('inputDate').value;
+            const type = document.getElementById('inputType').value;
+            const distanceKm = parseFloat(document.getElementById('inputDistance').value);
+            const mins = parseInt(document.getElementById('inputMinutes').value) || 0;
+            const secs = parseInt(document.getElementById('inputSeconds').value) || 0;
+            const notes = document.getElementById('inputNotes').value.trim();
+
+            const totalDurationSec = (mins * 60) + secs;
+
+            if (distanceKm <= 0 || totalDurationSec <= 0) {
+                showToast('Jarak dan durasi harus lebih dari 0.', 'error');
+                return;
+            }
+
+            const newRun = {
+                id: 'run-' + Date.now(),
+                date,
+                type,
+                distanceKm,
+                durationSec: totalDurationSec,
+                notes: notes || 'Catatan sesi lari'
+            };
+
+            runs.push(newRun);
+            saveRuns();
+            renderAll();
+            e.target.reset();
+            document.getElementById('inputDate').value = new Date().toISOString().split('T')[0];
+            closeModal('manualRunModal');
+            showToast('Sesi lari manual berhasil ditambahkan!', 'success');
+        }
+
+        // --- Fungsi Hapus Sesi ---
+        function askDeleteRun(id) {
+            pendingDeleteId = id;
+            openModal('deleteConfirmModal');
+        }
+
+        function confirmDeleteRun() {
+            if (!pendingDeleteId) return;
+            runs = runs.filter(r => r.id !== pendingDeleteId);
+            pendingDeleteId = null;
+            saveRuns();
+            renderAll();
+            closeModal('deleteConfirmModal');
+            showToast('Sesi lari berhasil dihapus.', 'success');
+        }
+
+        // --- Toast Notification ---
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toastContainer');
+            const toast = document.createElement('div');
+            const isSuccess = type === 'success';
+            toast.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-xl text-sm font-semibold shadow-2xl border transition-all duration-300 translate-y-2 opacity-0 ${
+                isSuccess
+                    ? 'bg-zinc-900 border-lime-400/50 text-white'
+                    : 'bg-zinc-900 border-red-500/50 text-red-300'
+            }`;
+            toast.innerHTML = `
+                <i class="fa-solid ${isSuccess ? 'fa-circle-check text-lime-400' : 'fa-circle-exclamation text-red-400'}"></i>
+                <span>${message}</span>
+            `;
+            container.appendChild(toast);
+
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            });
+
+            setTimeout(() => {
+                toast.classList.add('translate-y-2', 'opacity-0');
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+    </script>
+</body>
+</html>
